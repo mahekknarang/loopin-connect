@@ -1,0 +1,19 @@
+{
+  "name": "loopin-connect",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A BFS-powered warm introduction finder for campus communities.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.115.0",
+    "bcryptjs": "^3.0.3",
+    "d3": "^7.9.0",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.2",
+    "express-session": "^1.19.0"
+  }
+}

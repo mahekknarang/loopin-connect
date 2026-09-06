@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f9f7f2" />
+    <title>LoopIn: Connect</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>[hidden] { display: none !important; }</style>
+  </head>
+  <body>
+    <div class="auth-layout" id="auth-view">
+      <section class="auth-intro">
+        <a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span>LoopIn</a>
+        <div class="intro-copy"><p class="kicker">Campus connections, made human.</p><h1>Start with the people you already know.</h1><p>LoopIn helps students find a real path to the people and communities that can move them forward.</p></div>
+        <div class="auth-note"><span class="check">✓</span> Connections are added only when both people say yes.</div>
+      </section>
+      <section class="auth-panel">
+        <div class="auth-card">
+          <div class="auth-switch" role="tablist" aria-label="Account options"><button class="active" data-auth="login" role="tab" aria-selected="true">Log in</button><button data-auth="signup" role="tab" aria-selected="false">Create account</button></div>
+          <div id="auth-message" class="form-message" role="alert"></div>
+          <form id="login-form" class="auth-form"><h2>Welcome back</h2><p>Pick up your campus network where you left it.</p><label>Email or username<input name="email" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" required /></label><button class="primary-button" type="submit">Log in <span>→</span></button></form>
+          <form id="signup-form" class="auth-form" hidden><h2>Create your profile</h2><p>Use your campus email or a unique username. You can connect with classmates once they join.</p><label>Full name<input name="name" autocomplete="name" required /></label><label>Email or username<input name="email" autocomplete="username" required /></label><label>Department, year, or club<input name="community" placeholder="e.g. Economics · Year 2" required /></label><label>Password <small>At least 8 characters</small><input name="password" type="password" autocomplete="new-password" minlength="8" required /></label><button class="primary-button" type="submit">Create account <span>→</span></button></form>
+        </div>
+      </section>
+    </div>
+    <div id="app-view" hidden>
+      <header class="app-header"><a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span>LoopIn</a><div class="user-menu"><span id="header-user"></span><button id="logout" class="text-button">Log out</button></div></header>
+      <main class="dashboard">
+        <section class="welcome"><p class="kicker">Your introduction network</p><h1>Who would you like to <em>meet?</em></h1><p>Search for someone on LoopIn and see whether a verified introduction path already exists.</p><div class="search-wrap"><label class="sr-only" for="user-search">Who do you want to reach?</label><span class="search-icon">⌕</span><input id="user-search" autocomplete="off" placeholder="Search by name, department, year, or club" /><div id="search-results" class="search-results" hidden></div></div></section>
+        <section id="action-feedback" class="feedback" aria-live="polite"></section>
+        <section class="dashboard-grid"><div class="main-column">
+          <section class="card path-card" aria-live="polite"><div class="section-title"><div><p class="kicker">Warm introduction</p><h2 id="path-title">Your next connection starts here</h2></div><div class="degrees" id="degree-stat" hidden><strong></strong><span>steps away</span></div></div><div id="path-empty" class="empty-state"><div class="empty-icon">⌁</div><p>You haven't connected with anyone yet — search for classmates to add your first connection.</p></div><div id="path-chain" class="path-chain" hidden></div></section>
+          <section class="card graph-card"><div class="section-title"><div><p class="kicker">Verified campus map</p><h2>Your community, alive</h2></div><span class="legend"><i></i> Verified connection</span></div><div id="network" role="img" aria-label="Network of verified campus connections"></div><p id="graph-empty" class="graph-empty">Your map will grow as connection requests are accepted.</p></section>
+        </div><aside class="side-column">
+          <section class="card requests-card"><div class="section-title"><div><p class="kicker">Connection requests</p><h2>Waiting on you <span id="request-count" class="count-badge">0</span></h2></div></div><div id="incoming-requests" class="request-list"><p class="small-empty">No incoming requests right now.</p></div></section>
+          <section class="card connections-card"><div class="section-title"><div><p class="kicker">Your verified people</p><h2>Connections <span id="connection-count" class="count-badge">0</span></h2></div></div><div id="connections-list" class="connection-list"><p class="small-empty">When someone accepts your request, they’ll appear here.</p></div></section>
+        </aside></section>
+      </main>
+    </div>
+    <script src="/vendor/d3.min.js"></script><script src="app.js"></script>
+  </body>
+</html>
