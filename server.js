@@ -195,6 +195,23 @@ app.get('/api/users', requireAuth, async (req, res) => {
   } catch (error) { return dbError(res, error); }
 });
 
+app.get('/api/suggestions', requireAuth, async (req, res) => {
+  try {
+    const supabase = requireSupabase();
+    const [peopleResult, connectionsResult, requestsResult] = await Promise.all([
+      supabase.from('users').select(userFields).neq('id', req.session.userId).eq('discoverable', true).order('created_at', { ascending: false }).limit(30),
+      supabase.from('connections').select('user_a_id, user_b_id').or(`user_a_id.eq.${req.session.userId},user_b_id.eq.${req.session.userId}`),
+      supabase.from('connection_requests').select('from_user_id, to_user_id').or(`from_user_id.eq.${req.session.userId},to_user_id.eq.${req.session.userId}`)
+    ]);
+    const connected = new Set(assertSupabase(connectionsResult).flatMap((row) => [row.user_a_id, row.user_b_id]));
+    const requested = new Set(assertSupabase(requestsResult).flatMap((row) => [row.from_user_id, row.to_user_id]));
+    const current = await getUser(req.session.userId);
+    const score = (person) => Number(person.community === current.community) + Number(person.club && current.club && person.club === current.club);
+    const suggestions = assertSupabase(peopleResult).filter((person) => !connected.has(person.id) && !requested.has(person.id)).sort((a, b) => score(b) - score(a)).slice(0, 4);
+    return res.json({ users: suggestions.map((user) => publicUser(user)) });
+  } catch (error) { return dbError(res, error); }
+});
+
 app.get('/api/requests', requireAuth, async (req, res) => {
   try {
     const supabase = requireSupabase();
