@@ -10,6 +10,7 @@ const { requireSupabase, assertSupabase } = require('./supabase');
 
 const app = express();
 app.use(express.json());
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private'); next(); });
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
 app.use(session({
   secret: process.env.SESSION_SECRET || 'loopin-local-development-secret-change-me',
