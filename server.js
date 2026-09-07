@@ -147,6 +147,14 @@ app.post('/api/profile/avatar', requireAuth, upload.single('avatar'), async (req
   } catch (error) { return dbError(res, error); }
 });
 
+app.delete('/api/profile/avatar', requireAuth, async (req, res) => {
+  try {
+    const supabase = requireSupabase();
+    const user = assertSupabase(await supabase.from('users').update({ avatar_url: null }).eq('id', req.session.userId).select(userFields).single());
+    return res.json({ user: publicUser(user, true) });
+  } catch (error) { return dbError(res, error); }
+});
+
 app.patch('/api/settings', requireAuth, async (req, res) => {
   const changes = {};
   if (typeof req.body?.email_visible === 'boolean') changes.email_visible = req.body.email_visible;
