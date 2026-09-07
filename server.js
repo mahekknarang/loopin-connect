@@ -17,6 +17,10 @@ app.use(session({
 }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'd3', 'dist')));
+// Serve the dashboard explicitly as well as through express.static so the
+// deployment always has a concrete root route.
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
 
 const publicUser = (user) => ({
   id: String(user.id),
