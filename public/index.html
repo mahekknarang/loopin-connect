@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="suggestions.css" />
     <link rel="stylesheet" href="roles.css" />
     <link rel="stylesheet" href="person-profile.css" />
+    <link rel="stylesheet" href="keep-login.css" />
+    <link rel="stylesheet" href="connection-profile.css" />
     <style>[hidden] { display: none !important; }</style>
   </head>
   <body>
@@ -30,7 +32,7 @@
         <div class="auth-card">
           <div class="auth-switch" role="tablist" aria-label="Account options"><button class="active" data-auth="login" role="tab" aria-selected="true">Log in</button><button data-auth="signup" role="tab" aria-selected="false">Create account</button></div>
           <div id="auth-message" class="form-message" role="alert"></div>
-          <form id="login-form" class="auth-form"><h2>Welcome back</h2><p>Pick up your campus network where you left it.</p><label>Email or username<input name="email" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" required /></label><button class="primary-button" type="submit">Log in <span>→</span></button></form>
+          <form id="login-form" class="auth-form"><h2>Welcome back</h2><p>Pick up your campus network where you left it.</p><label>Email or username<input name="email" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" required /></label><label class="keep-login"><input name="keepLoggedIn" type="checkbox" checked /><span><strong>Keep me logged in</strong><small>Stay signed in on this device. Avoid this on a shared computer.</small></span></label><button class="primary-button" type="submit">Log in <span>→</span></button></form>
           <form id="signup-form" class="auth-form" hidden><h2>Create your profile</h2><p>LoopIn is for St. Xavier’s College members. Use your <strong>@sxca.edu.in</strong> email.</p><label>Full name<input name="name" autocomplete="name" required /></label><label>College email<input id="signup-email" name="email" type="email" autocomplete="username" placeholder="rollnumber@sxca.edu.in" required /></label><p id="role-hint" class="role-hint">Roll-number emails are automatically tagged as Student.</p><label id="staff-role-field" hidden>Role<select id="signup-role" name="role" disabled><option value="">Select your role</option><option value="Faculty">Faculty</option><option value="Admin Staff">Admin Staff</option><option value="Higher Official">Higher Official</option></select></label><label>Department, year, or club<input name="community" placeholder="e.g. BSc IT · Year 2" required /></label><label>Password <small>At least 8 characters</small><input name="password" type="password" autocomplete="new-password" minlength="8" required /></label><button class="primary-button" type="submit">Create account <span>→</span></button></form>
         </div>
       </section>

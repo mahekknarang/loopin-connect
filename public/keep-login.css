@@ -1,0 +1,1 @@
+.auth-form .keep-login{display:flex;align-items:flex-start;gap:10px;margin:-2px 0 14px;cursor:pointer;color:var(--ink)}.auth-form .keep-login input{width:18px;height:18px;accent-color:var(--moss);margin:2px 0 0;flex:none}.keep-login span{display:grid;gap:1px}.keep-login small{font-weight:500;font-size:11px;color:var(--slate);line-height:1.4}
