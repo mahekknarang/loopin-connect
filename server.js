@@ -46,7 +46,7 @@ const dbError = (res, error) => {
   console.error('Supabase error:', error.message);
   // PostgREST uses PGRST205 (rather than Postgres's 42P01) when a table
   // has not been created yet or is absent from its schema cache.
-  if (error.code === '42P01' || error.code === 'PGRST205') {
+  if (error.code === '42P01' || error.code === 'PGRST205' || error.code === 'PGRST204') {
     return res.status(503).json({ error: 'Database setup is incomplete. Run supabase/schema.sql in the Supabase SQL Editor, then try again.' });
   }
   if (error.code === '42501' || error.status === 401 || error.status === 403) {
