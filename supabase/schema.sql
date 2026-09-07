@@ -22,6 +22,7 @@ alter table public.users add column if not exists email_visible boolean not null
 alter table public.users add column if not exists discoverable boolean not null default true;
 alter table public.users add column if not exists request_scope text not null default 'everyone' check (request_scope in ('everyone', 'shared_community'));
 alter table public.users add column if not exists notifications_read_at timestamptz;
+alter table public.users add column if not exists role text not null default 'Student' check (role in ('Student', 'Faculty', 'Admin Staff', 'Higher Official'));
 
 create table if not exists public.connection_requests (
   id uuid primary key default gen_random_uuid(),

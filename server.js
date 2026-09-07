@@ -37,6 +37,7 @@ const publicUser = (user, includeEmail = false) => ({
   emailVisible: Boolean(user.email_visible),
   discoverable: user.discoverable !== false,
   requestScope: user.request_scope || 'everyone',
+  role: user.role || 'Student',
   initials: user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 });
 const requireAuth = (req, res, next) => req.session.userId ? next() : res.status(401).json({ error: 'Please log in to use LoopIn.' });
@@ -58,7 +59,7 @@ const dbError = (res, error) => {
   return res.status(status).json({ error: status === 503 ? error.message : 'We could not complete that request. Please try again.' });
 };
 
-const userFields = 'id, name, email, community, avatar_url, bio, club, help_with, email_visible, discoverable, request_scope, notifications_read_at';
+const userFields = 'id, name, email, community, avatar_url, bio, club, help_with, email_visible, discoverable, request_scope, notifications_read_at, role';
 async function getUser(id, fields = userFields) {
   const supabase = requireSupabase();
   return assertSupabase(await supabase.from('users').select(fields).eq('id', id).maybeSingle());
@@ -80,15 +81,26 @@ async function currentGraph() {
 }
 
 app.post('/api/auth/signup', async (req, res) => {
-  const { name, email, password, community } = req.body || {};
+  const { name, email, password, community, role } = req.body || {};
   if (![name, email, password, community].every((value) => typeof value === 'string' && value.trim()) || password.length < 8) {
     return res.status(400).json({ error: 'Enter your name, email, community, and a password with at least 8 characters.' });
   }
   try {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail.endsWith('@sxca.edu.in')) {
+      return res.status(400).json({ error: "LoopIn is only available to St. Xavier's College members — please use your college email address." });
+    }
+    const localPart = normalizedEmail.slice(0, -'@sxca.edu.in'.length);
+    const isStudent = /^\d{2}[a-z]{2,}\d+$/i.test(localPart);
+    const isStaffEmail = /^[a-z]+(?:[._][a-z]+)+$/i.test(localPart);
+    const staffRoles = ['Faculty', 'Admin Staff', 'Higher Official'];
+    if (!isStudent && !isStaffEmail) return res.status(400).json({ error: 'Use your Xavier’s roll-number or name.surname college email address.' });
+    if (!isStudent && !staffRoles.includes(role)) return res.status(400).json({ error: 'Please choose your staff role to finish creating your account.' });
+    const resolvedRole = isStudent ? 'Student' : role;
     const supabase = requireSupabase();
     const passwordHash = await bcrypt.hash(password, 12);
     const user = assertSupabase(await supabase.from('users').insert({
-      name: name.trim(), email: email.trim().toLowerCase(), password_hash: passwordHash, community: community.trim()
+      name: name.trim(), email: normalizedEmail, password_hash: passwordHash, community: community.trim(), role: resolvedRole
     }).select(userFields).single());
     req.session.userId = user.id;
     return res.status(201).json({ user: publicUser(user, true) });
