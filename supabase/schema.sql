@@ -24,6 +24,16 @@ alter table public.users add column if not exists request_scope text not null de
 alter table public.users add column if not exists notifications_read_at timestamptz;
 alter table public.users add column if not exists role text not null default 'Student' check (role in ('Student', 'Faculty', 'Admin Staff', 'Higher Official'));
 
+-- Persistent, server-only login sessions. Tokens are stored hashed so a
+-- Render restart or a closed browser tab does not sign a member out.
+create table if not exists public.user_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  token_hash text not null unique,
+  created_at timestamptz not null default now()
+);
+create index if not exists user_sessions_user_idx on public.user_sessions(user_id);
+
 create table if not exists public.connection_requests (
   id uuid primary key default gen_random_uuid(),
   from_user_id uuid not null references public.users(id) on delete cascade,
@@ -52,6 +62,7 @@ create index if not exists connections_user_b_idx on public.connections (user_b_
 alter table public.users enable row level security;
 alter table public.connection_requests enable row level security;
 alter table public.connections enable row level security;
+alter table public.user_sessions enable row level security;
 
 -- Profile pictures are stored as files, never as raw data in Postgres. The app
 -- uploads using its server-only Supabase secret; public read makes avatar URLs

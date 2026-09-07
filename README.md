@@ -2,6 +2,8 @@
 
 LoopIn: Connect is a proof of concept for the larger LoopIn vision: a verified student-identity network that helps students make warm introductions. Supabase Postgres is its single source of truth: every profile, request, accepted connection, and graph read is stored or queried there.
 
+Login sessions are stored as hashed tokens in Supabase, so members stay signed in when they close and reopen the browser. Logging out revokes the saved session.
+
 ## Run locally
 
 ```bash
