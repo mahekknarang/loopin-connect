@@ -13,6 +13,16 @@ create table if not exists public.users (
   created_at timestamptz not null default now()
 );
 
+-- Safe to run for projects that already have the original LoopIn tables.
+alter table public.users add column if not exists avatar_url text;
+alter table public.users add column if not exists bio text not null default '' check (char_length(bio) <= 280);
+alter table public.users add column if not exists club text not null default '';
+alter table public.users add column if not exists help_with text not null default '';
+alter table public.users add column if not exists email_visible boolean not null default false;
+alter table public.users add column if not exists discoverable boolean not null default true;
+alter table public.users add column if not exists request_scope text not null default 'everyone' check (request_scope in ('everyone', 'shared_community'));
+alter table public.users add column if not exists notifications_read_at timestamptz;
+
 create table if not exists public.connection_requests (
   id uuid primary key default gen_random_uuid(),
   from_user_id uuid not null references public.users(id) on delete cascade,
@@ -41,3 +51,22 @@ create index if not exists connections_user_b_idx on public.connections (user_b_
 alter table public.users enable row level security;
 alter table public.connection_requests enable row level security;
 alter table public.connections enable row level security;
+
+-- Profile pictures are stored as files, never as raw data in Postgres. The app
+-- uploads using its server-only Supabase secret; public read makes avatar URLs
+-- usable anywhere a person is shown.
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do update set public = true;
+
+-- Enable the database-change feed used by the open-browser notification bell.
+do $$ begin
+  if not exists (
+    select 1 from pg_publication_rel pr
+    join pg_publication p on p.oid = pr.prpubid
+    join pg_class c on c.oid = pr.prrelid
+    where p.pubname = 'supabase_realtime' and c.relname = 'connection_requests'
+  ) then
+    alter publication supabase_realtime add table public.connection_requests;
+  end if;
+end $$;

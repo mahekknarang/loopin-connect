@@ -4,11 +4,13 @@ const express = require('express');
 const path = require('path');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
+const multer = require('multer');
 const { CampusGraph } = require('./graph');
 const { requireSupabase, assertSupabase } = require('./supabase');
 
 const app = express();
 app.use(express.json());
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
 app.use(session({
   secret: process.env.SESSION_SECRET || 'loopin-local-development-secret-change-me',
   resave: false,
@@ -22,11 +24,18 @@ app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'd3', 'di
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
 
-const publicUser = (user) => ({
+const publicUser = (user, includeEmail = false) => ({
   id: String(user.id),
   name: user.name,
-  email: user.email,
+  ...(includeEmail || user.email_visible ? { email: user.email } : {}),
   community: user.community,
+  avatarUrl: user.avatar_url || null,
+  bio: user.bio || '',
+  club: user.club || '',
+  helpWith: user.help_with || '',
+  emailVisible: Boolean(user.email_visible),
+  discoverable: user.discoverable !== false,
+  requestScope: user.request_scope || 'everyone',
   initials: user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 });
 const requireAuth = (req, res, next) => req.session.userId ? next() : res.status(401).json({ error: 'Please log in to use LoopIn.' });
@@ -48,7 +57,8 @@ const dbError = (res, error) => {
   return res.status(status).json({ error: status === 503 ? error.message : 'We could not complete that request. Please try again.' });
 };
 
-async function getUser(id, fields = 'id, name, email, community') {
+const userFields = 'id, name, email, community, avatar_url, bio, club, help_with, email_visible, discoverable, request_scope, notifications_read_at';
+async function getUser(id, fields = userFields) {
   const supabase = requireSupabase();
   return assertSupabase(await supabase.from('users').select(fields).eq('id', id).maybeSingle());
 }
@@ -56,14 +66,14 @@ async function getUser(id, fields = 'id, name, email, community') {
 async function getUsersByIds(ids) {
   if (!ids.length) return [];
   const supabase = requireSupabase();
-  return assertSupabase(await supabase.from('users').select('id, name, email, community').in('id', [...new Set(ids)]));
+  return assertSupabase(await supabase.from('users').select(userFields).in('id', [...new Set(ids)]));
 }
 
 async function currentGraph() {
   const supabase = requireSupabase();
-  const users = assertSupabase(await supabase.from('users').select('id, name, email, community'));
+  const users = assertSupabase(await supabase.from('users').select(userFields));
   const connections = assertSupabase(await supabase.from('connections').select('user_a_id, user_b_id'));
-  const graph = new CampusGraph(users.map(publicUser));
+  const graph = new CampusGraph(users.map((user) => publicUser(user)));
   connections.forEach((connection) => graph.addConnection(String(connection.user_a_id), String(connection.user_b_id)));
   return graph;
 }
@@ -78,9 +88,9 @@ app.post('/api/auth/signup', async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 12);
     const user = assertSupabase(await supabase.from('users').insert({
       name: name.trim(), email: email.trim().toLowerCase(), password_hash: passwordHash, community: community.trim()
-    }).select('id, name, email, community').single());
+    }).select(userFields).single());
     req.session.userId = user.id;
-    return res.status(201).json({ user: publicUser(user) });
+    return res.status(201).json({ user: publicUser(user, true) });
   } catch (error) {
     if (error.code === '23505') return res.status(409).json({ error: 'That email or username is already registered.' });
     return dbError(res, error);
@@ -91,10 +101,10 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     const supabase = requireSupabase();
     const email = String(req.body?.email || '').trim().toLowerCase();
-    const user = assertSupabase(await supabase.from('users').select('id, name, email, community, password_hash').eq('email', email).maybeSingle());
+    const user = assertSupabase(await supabase.from('users').select(`${userFields}, password_hash`).eq('email', email).maybeSingle());
     if (!user || !(await bcrypt.compare(req.body?.password || '', user.password_hash))) return res.status(401).json({ error: 'Email or password is incorrect.' });
     req.session.userId = user.id;
-    return res.json({ user: publicUser(user) });
+    return res.json({ user: publicUser(user, true) });
   } catch (error) { return dbError(res, error); }
 });
 
@@ -104,17 +114,75 @@ app.get('/api/auth/me', async (req, res) => {
   try {
     const user = await getUser(req.session.userId);
     if (!user) { req.session.destroy(() => {}); return res.status(401).json({ error: 'Not signed in.' }); }
-    return res.json({ user: publicUser(user) });
+    return res.json({ user: publicUser(user, true) });
   } catch (error) { return dbError(res, error); }
+});
+
+app.get('/api/profile', requireAuth, async (req, res) => {
+  try { return res.json({ user: publicUser(await getUser(req.session.userId), true) }); }
+  catch (error) { return dbError(res, error); }
+});
+
+app.patch('/api/profile', requireAuth, async (req, res) => {
+  const allowed = ['bio', 'club', 'help_with'];
+  const changes = Object.fromEntries(allowed.filter((key) => typeof req.body?.[key] === 'string').map((key) => [key, req.body[key].trim().slice(0, key === 'bio' ? 280 : 100)]));
+  try {
+    const supabase = requireSupabase();
+    const user = assertSupabase(await supabase.from('users').update(changes).eq('id', req.session.userId).select(userFields).single());
+    return res.json({ user: publicUser(user, true) });
+  } catch (error) { return dbError(res, error); }
+});
+
+app.post('/api/profile/avatar', requireAuth, upload.single('avatar'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Choose a JPG, PNG, or WebP image under 2 MB.' });
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(req.file.mimetype)) return res.status(400).json({ error: 'Use a JPG, PNG, or WebP image.' });
+  try {
+    const supabase = requireSupabase();
+    const extension = req.file.mimetype.split('/')[1].replace('jpeg', 'jpg');
+    const objectPath = `${req.session.userId}/avatar-${Date.now()}.${extension}`;
+    assertSupabase(await supabase.storage.from('avatars').upload(objectPath, req.file.buffer, { contentType: req.file.mimetype, upsert: false }));
+    const { data } = supabase.storage.from('avatars').getPublicUrl(objectPath);
+    const user = assertSupabase(await supabase.from('users').update({ avatar_url: data.publicUrl }).eq('id', req.session.userId).select(userFields).single());
+    return res.json({ user: publicUser(user, true) });
+  } catch (error) { return dbError(res, error); }
+});
+
+app.patch('/api/settings', requireAuth, async (req, res) => {
+  const changes = {};
+  if (typeof req.body?.email_visible === 'boolean') changes.email_visible = req.body.email_visible;
+  if (typeof req.body?.discoverable === 'boolean') changes.discoverable = req.body.discoverable;
+  if (['everyone', 'shared_community'].includes(req.body?.request_scope)) changes.request_scope = req.body.request_scope;
+  try {
+    const supabase = requireSupabase();
+    const user = assertSupabase(await supabase.from('users').update(changes).eq('id', req.session.userId).select(userFields).single());
+    return res.json({ user: publicUser(user, true) });
+  } catch (error) { return dbError(res, error); }
+});
+
+app.post('/api/auth/change-password', requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof newPassword !== 'string' || newPassword.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+  try {
+    const supabase = requireSupabase();
+    const user = assertSupabase(await supabase.from('users').select('password_hash').eq('id', req.session.userId).single());
+    if (!(await bcrypt.compare(currentPassword || '', user.password_hash))) return res.status(400).json({ error: 'Current password is incorrect.' });
+    assertSupabase(await supabase.from('users').update({ password_hash: await bcrypt.hash(newPassword, 12) }).eq('id', req.session.userId));
+    return res.json({ message: 'Password updated.' });
+  } catch (error) { return dbError(res, error); }
+});
+
+app.delete('/api/account', requireAuth, async (req, res) => {
+  try { const supabase = requireSupabase(); assertSupabase(await supabase.from('users').delete().eq('id', req.session.userId)); return req.session.destroy(() => res.status(204).end()); }
+  catch (error) { return dbError(res, error); }
 });
 
 app.get('/api/users', requireAuth, async (req, res) => {
   try {
     const supabase = requireSupabase();
     const search = String(req.query.query || '').trim().replace(/[,.()%*]/g, '');
-    let query = supabase.from('users').select('id, name, email, community').neq('id', req.session.userId).order('name').limit(8);
+    let query = supabase.from('users').select(userFields).neq('id', req.session.userId).eq('discoverable', true).order('name').limit(8);
     if (search) query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%,community.ilike.%${search}%`);
-    return res.json({ users: assertSupabase(await query).map(publicUser) });
+    return res.json({ users: assertSupabase(await query).map((user) => publicUser(user)) });
   } catch (error) { return dbError(res, error); }
 });
 
@@ -143,10 +211,42 @@ app.get('/api/requests', requireAuth, async (req, res) => {
   } catch (error) { return dbError(res, error); }
 });
 
+app.get('/api/notifications', requireAuth, async (req, res) => {
+  try {
+    const supabase = requireSupabase();
+    const me = await getUser(req.session.userId);
+    const [incomingResult, acceptedResult] = await Promise.all([
+      supabase.from('connection_requests').select('id, from_user_id, created_at').eq('to_user_id', req.session.userId).eq('status', 'pending').order('created_at', { ascending: false }),
+      supabase.from('connection_requests').select('id, to_user_id, responded_at').eq('from_user_id', req.session.userId).eq('status', 'accepted').order('responded_at', { ascending: false })
+    ]);
+    const incoming = assertSupabase(incomingResult), accepted = assertSupabase(acceptedResult);
+    const people = new Map((await getUsersByIds([...incoming.map((row) => row.from_user_id), ...accepted.map((row) => row.to_user_id)])).map((user) => [user.id, publicUser(user)]));
+    const notifications = [
+      ...incoming.map((row) => ({ id: `request-${row.id}`, requestId: row.id, type: 'request', createdAt: row.created_at, user: people.get(row.from_user_id) })),
+      ...accepted.map((row) => ({ id: `accepted-${row.id}`, type: 'accepted', createdAt: row.responded_at, user: people.get(row.to_user_id) }))
+    ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const lastRead = me.notifications_read_at ? new Date(me.notifications_read_at) : new Date(0);
+    return res.json({ notifications, unread: notifications.filter((item) => new Date(item.createdAt) > lastRead).length });
+  } catch (error) { return dbError(res, error); }
+});
+
+app.post('/api/notifications/read', requireAuth, async (req, res) => {
+  try { const supabase = requireSupabase(); assertSupabase(await supabase.from('users').update({ notifications_read_at: new Date().toISOString() }).eq('id', req.session.userId)); return res.status(204).end(); }
+  catch (error) { return dbError(res, error); }
+});
+
+app.get('/api/realtime-config', requireAuth, (_req, res) => res.json({
+  url: process.env.SUPABASE_URL || null,
+  publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || null
+}));
+
 app.post('/api/requests', requireAuth, async (req, res) => {
   try {
     const toUserId = String(req.body?.toUserId || '');
-    if (!toUserId || toUserId === req.session.userId || !(await getUser(toUserId))) return res.status(400).json({ error: 'Choose another registered student.' });
+    const recipient = toUserId ? await getUser(toUserId) : null;
+    const sender = await getUser(req.session.userId);
+    if (!toUserId || toUserId === req.session.userId || !recipient) return res.status(400).json({ error: 'Choose another registered student.' });
+    if (recipient.request_scope === 'shared_community' && recipient.community !== sender.community && (!recipient.club || recipient.club !== sender.club)) return res.status(403).json({ error: 'This member accepts requests only from their department or club.' });
     const supabase = requireSupabase();
     const [a, b] = pair(req.session.userId, toUserId);
     const existingConnection = assertSupabase(await supabase.from('connections').select('user_a_id').eq('user_a_id', a).eq('user_b_id', b).maybeSingle());

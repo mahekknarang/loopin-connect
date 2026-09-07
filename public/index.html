@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="enhancements.css" />
     <style>[hidden] { display: none !important; }</style>
   </head>
   <body>
@@ -28,8 +29,9 @@
       </section>
     </div>
     <div id="app-view" hidden>
-      <header class="app-header"><a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span>LoopIn</a><div class="user-menu"><span id="header-user"></span><button id="logout" class="text-button">Log out</button></div></header>
+      <header class="app-header"><a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span>LoopIn</a><div class="header-actions"><div class="menu-wrap"><button id="notification-trigger" class="icon-button" aria-label="Notifications" aria-expanded="false">♧<span id="notification-badge" class="notification-badge" hidden>0</span></button><section id="notification-menu" class="dropdown notification-menu" hidden><div class="dropdown-heading"><strong>Notifications</strong><button id="mark-read" class="text-button">Mark all read</button></div><div id="notification-list" class="notification-list"></div></section></div><div class="menu-wrap"><button id="profile-trigger" class="profile-trigger" aria-expanded="false"><span id="header-avatar" class="mini-avatar"></span><span id="header-user"></span><span aria-hidden="true">⌄</span></button><nav id="profile-menu" class="dropdown profile-menu" hidden><button data-panel="profile">My Profile</button><button data-panel="settings">Settings</button><hr><button id="logout" class="danger-menu">Log out</button></nav></div></div></header>
       <main class="dashboard">
+        <section id="profile-prompt" class="profile-prompt" hidden><div><strong>Finish setting up your profile</strong><p id="profile-missing">Add a photo, short bio, and club so classmates know why they should connect.</p></div><div><button id="complete-profile" class="connect-button">Complete profile</button><button id="dismiss-profile-prompt" class="close-button" aria-label="Dismiss profile reminder">×</button></div></section>
         <section class="welcome"><p class="kicker">Your introduction network</p><h1>Who would you like to <em>meet?</em></h1><p>Search for someone on LoopIn and see whether a verified introduction path already exists.</p><div class="search-wrap"><label class="sr-only" for="user-search">Who do you want to reach?</label><span class="search-icon">⌕</span><input id="user-search" autocomplete="off" placeholder="Search by name, department, year, or club" /><div id="search-results" class="search-results" hidden></div></div></section>
         <section id="action-feedback" class="feedback" aria-live="polite"></section>
         <section class="dashboard-grid"><div class="main-column">
@@ -41,6 +43,8 @@
         </aside></section>
       </main>
     </div>
-    <script src="/vendor/d3.min.js"></script><script src="app.js"></script>
+    <dialog id="profile-dialog" class="app-dialog"><form id="profile-form" class="panel-form"><div class="dialog-heading"><div><p class="kicker">My profile</p><h2>Tell your network who you are</h2></div><button type="button" class="close-button" data-close-dialog>×</button></div><div class="avatar-editor"><span id="profile-avatar-preview" class="profile-avatar"></span><label class="upload-button">Choose photo<input id="avatar-input" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><small>JPG, PNG, or WebP · max 2 MB</small></div><label>Bio<textarea id="profile-bio" maxlength="280" placeholder="A line about you, your interests, or what you're exploring."></textarea></label><label>Club or committee<input id="profile-club" maxlength="100" placeholder="e.g. Robotics Club" /></label><label>What can you help with?<input id="profile-help" maxlength="100" placeholder="e.g. Knows Robotics Club well" /></label><button class="primary-button" type="submit">Save profile <span>→</span></button></form></dialog>
+    <dialog id="settings-dialog" class="app-dialog"><form id="settings-form" class="panel-form"><div class="dialog-heading"><div><p class="kicker">Settings</p><h2>Your privacy, your control</h2></div><button type="button" class="close-button" data-close-dialog>×</button></div><label class="setting-row"><span><strong>Show my email</strong><small>Hidden by default on your public profile.</small></span><input id="setting-email" type="checkbox" /></label><label class="setting-row"><span><strong>Appear in search</strong><small>Turn this off to browse LoopIn privately.</small></span><input id="setting-discoverable" type="checkbox" /></label><label>Who can send requests?<select id="setting-scope"><option value="everyone">Everyone on LoopIn</option><option value="shared_community">People in my department or club</option></select></label><hr><h3>Account</h3><label>Current password<input id="current-password" type="password" autocomplete="current-password" /></label><label>New password<input id="new-password" type="password" minlength="8" autocomplete="new-password" /></label><button id="change-password" class="secondary-button" type="button">Change password</button><button class="primary-button" type="submit">Save settings <span>→</span></button><button id="delete-account" class="delete-button" type="button">Delete account</button></form></dialog>
+    <script src="/vendor/d3.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="app.js"></script>
   </body>
 </html>
