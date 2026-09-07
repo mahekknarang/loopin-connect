@@ -33,6 +33,15 @@ const requireAuth = (req, res, next) => req.session.userId ? next() : res.status
 const pair = (first, second) => [String(first), String(second)].sort();
 const dbError = (res, error) => {
   console.error('Supabase error:', error.message);
+  if (error.code === '42P01') {
+    return res.status(503).json({ error: 'Database setup is incomplete. Run supabase/schema.sql in the Supabase SQL Editor, then try again.' });
+  }
+  if (error.code === '42501' || error.status === 401 || error.status === 403) {
+    return res.status(503).json({ error: 'Supabase rejected the server credentials. Check SUPABASE_SECRET_KEY in Render.' });
+  }
+  if (error.message === 'fetch failed') {
+    return res.status(503).json({ error: 'LoopIn could not reach Supabase. Check SUPABASE_URL in Render and make sure the Supabase project is active.' });
+  }
   const status = error.status || (error.code === '23505' ? 409 : 500);
   return res.status(status).json({ error: status === 503 ? error.message : 'We could not complete that request. Please try again.' });
 };

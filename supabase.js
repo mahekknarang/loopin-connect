@@ -21,6 +21,8 @@ function assertSupabase(result) {
   if (result.error) {
     const error = new Error(result.error.message);
     error.code = result.error.code;
+    error.status = result.status;
+    error.details = result.error.details;
     throw error;
   }
   return result.data;
