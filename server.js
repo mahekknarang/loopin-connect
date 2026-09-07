@@ -33,7 +33,9 @@ const requireAuth = (req, res, next) => req.session.userId ? next() : res.status
 const pair = (first, second) => [String(first), String(second)].sort();
 const dbError = (res, error) => {
   console.error('Supabase error:', error.message);
-  if (error.code === '42P01') {
+  // PostgREST uses PGRST205 (rather than Postgres's 42P01) when a table
+  // has not been created yet or is absent from its schema cache.
+  if (error.code === '42P01' || error.code === 'PGRST205') {
     return res.status(503).json({ error: 'Database setup is incomplete. Run supabase/schema.sql in the Supabase SQL Editor, then try again.' });
   }
   if (error.code === '42501' || error.status === 401 || error.status === 403) {
